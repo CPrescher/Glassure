@@ -1,6 +1,6 @@
 [package]
 name = "glassure-cli"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.93"
 authors = ["Clemens Prescher"]
@@ -18,5 +18,5 @@ name = "glassure"
 path = "src/main.rs"
 
 [dependencies]
-glassure-core = { version = "0.1.0", path = "../glassure-core" }
+glassure-core = { version = "0.2.0", path = "../glassure-core" }
 serde_json = { version = "1", features = ["float_roundtrip"] }

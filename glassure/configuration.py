@@ -270,6 +270,14 @@ class TransformConfig(BaseModel):
             "scattering of the sample and the container (defined in normalization)."
         ),
     )
+    kn_energy_integrating: bool = Field(
+        default=False,
+        description=(
+            "Whether to multiply the Klein-Nishina correction by the Compton "
+            "energy ratio p = E'/E0 for energy-integrating detectors "
+            "(fit normalization only; requires kn_correction=True)."
+        ),
+    )
     wavelength: Optional[float] = Field(
         default=None,
         description=(

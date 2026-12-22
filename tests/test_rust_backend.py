@@ -179,9 +179,10 @@ def test_density_and_sweeps_preserve_inputs():
     assert config.model_dump() == before[1]
 
 
+@pytest.mark.parametrize("energy_integrating", [False, True])
 @pytest.mark.parametrize("source", ["hajdu", "xraylib"])
 @pytest.mark.parametrize("stem,formula,rho,qmax", [("SiO2", "SiO2", 2.2, 17.), ("Mg2SiO4_ambient", "Mg2SiO4", 2.9, 20.)])
-def test_complete_pdf_with_alternate_source(source, stem, formula, rho, qmax):
+def test_complete_pdf_with_alternate_source(energy_integrating, source, stem, formula, rho, qmax):
     from pathlib import Path
     from glassure.calc import create_calculate_pdf_configs, calculate_pdf
     from glassure.configuration import OptimizeConfig, DACConfig
@@ -194,6 +195,7 @@ def test_complete_pdf_with_alternate_source(source, stem, formula, rho, qmax):
     config.transform.normalization.container_scattering = {"C": 1}
     config.transform.normalization.dac = DACConfig(initial_thickness=40., sample_thickness=20.)
     config.transform.kn_correction = True; config.transform.wavelength = .29
+    config.transform.kn_energy_integrating = energy_integrating
     config.optimize = OptimizeConfig(r_cutoff=1.4, iterations=3)
     a, b = rust.calculate_pdf(data, config), calculate_pdf(data, config)
     for name in ("sq", "fr", "gr"):

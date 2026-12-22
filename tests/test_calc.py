@@ -167,6 +167,12 @@ def test_calculate_pdf_kn_correction():
 
     assert not np.array_equal(res.sq.y, res_kn.sq.y)
 
+    calculation_input.transform.kn_energy_integrating = True
+    res_kn_ei = calculate_pdf(data_input, calculation_input)
+    assert res_kn_ei.sq is not None
+    assert not np.array_equal(res_kn.sq.y, res_kn_ei.sq.y)
+    assert res_kn_ei.sq.y[-1] > res_kn.sq.y[-1]
+
 
 def test_calculate_pdf_with_container_scattering():
     data_input, calculation_input = prepare_input()

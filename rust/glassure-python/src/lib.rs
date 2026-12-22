@@ -88,6 +88,7 @@ fn request(dict: &Bound<'_, PyDict>) -> PyResult<Request> {
             "transform",
             "extrapolation",
             "kn_correction",
+            "kn_energy_integrating",
             "wavelength",
             "overlap",
             "replace",
@@ -199,6 +200,11 @@ fn request(dict: &Bound<'_, PyDict>) -> PyResult<Request> {
         transform: field!(dict, "transform"),
         extrapolation: field!(dict, "extrapolation"),
         kn_correction: field!(dict, "kn_correction"),
+        kn_energy_integrating: dict
+            .get_item("kn_energy_integrating")?
+            .map(|v| v.extract())
+            .transpose()?
+            .unwrap_or(false),
         wavelength: field!(dict, "wavelength"),
         overlap: field!(dict, "overlap"),
         replace: field!(dict, "replace"),

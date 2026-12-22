@@ -167,7 +167,18 @@ fn run<'py>(
         "kn" => {
             let q = vector(args, "q")?;
             let wavelength: f64 = get!(args, "wavelength");
-            array!(py.detach(|| glassure_core::corrections::klein_nishina(&q, wavelength)));
+            let energy_integrating: bool = args
+                .get_item("energy_integrating")?
+                .map(|v| v.extract())
+                .transpose()?
+                .unwrap_or(false);
+            if energy_integrating {
+                array!(py.detach(|| {
+                    glassure_core::corrections::klein_nishina_energy_integrating(&q, wavelength)
+                }));
+            } else {
+                array!(py.detach(|| glassure_core::corrections::klein_nishina(&q, wavelength)));
+            }
         }
         "two_theta" => {
             let q = vector(args, "q")?;

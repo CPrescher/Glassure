@@ -103,7 +103,22 @@ fn browser_defaults_corrections_and_null_handling() {
     assert_eq!(r.q_max, 10.);
     assert_eq!(r.r_min, 1e-13);
     assert_eq!(r.wavelength, Some(0.31));
-    assert!(r.lorch && r.kn_correction);
+    assert!(r.lorch && r.kn_correction && !r.kn_energy_integrating);
+    let mut p_ei = fixture();
+    let c_ei = &mut p_ei["dataFiles"][0]["configurations"]["fit"];
+    c_ei["transform"] = json!({
+        "qMax": null,
+        "kleinNishimaCorrection": true,
+        "kleinNishimaEnergyIntegrating": true,
+        "lorchModification": false
+    });
+    let r_ei = &project::calculations(&p_ei)
+        .unwrap()
+        .into_iter()
+        .find(|x| x.configuration_id == "fit")
+        .unwrap()
+        .calculation;
+    assert!(r_ei.kn_correction && r_ei.kn_energy_integrating);
     let request::Normalization::Fit {
         q_cutoff,
         multiple,

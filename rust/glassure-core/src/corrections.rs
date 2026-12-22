@@ -186,26 +186,75 @@ impl SollerMap {
     }
 }
 
-/// Klein–Nishina incoherent-scattering multiplier for Q (Å⁻¹), wavelength (Å).
+const PLANCK_OVER_ME_C: f64 = 6.62607015e-34 / (9.1093837139e-31 * 299792458.0);
+
+fn compton_angle_and_ratio(q: f64, wavelength: f64) -> Result<(f64, f64), String> {
+    let arg = q * wavelength / (4.0 * PI);
+    if !arg.is_finite() || arg.abs() > 1.0 {
+        return Err("Q/wavelength outside angular domain".into());
+    }
+    let tth = 2.0 * arg.asin();
+    let p = 1.0 / (1.0 + (PLANCK_OVER_ME_C / (wavelength * 1e-10)) * (1.0 - tth.cos()));
+    Ok((tth, p))
+}
+
+/// Compton scattered-to-incident energy ratio `p = E' / E0` for Q (Å⁻¹),
+/// wavelength (Å). Invalid wavelength, Q or scattering-angle domain returns an error.
+pub fn compton_energy_ratio(q: &[f64], wavelength: f64) -> Result<Vec<f64>, String> {
+    if !wavelength.is_finite() || wavelength <= 0.0 {
+        return Err("Positive wavelength required for Klein–Nishina".into());
+    }
+    q.iter()
+        .map(|&q| compton_angle_and_ratio(q, wavelength).map(|(_, p)| p))
+        .collect()
+}
+
+/// Klein–Nishina incoherent-scattering multiplier for Q (Å⁻¹), wavelength (Å),
+/// assuming a photon-counting detector.
 /// Invalid wavelength, Q or scattering-angle domain returns an error.
 pub fn klein_nishina(q: &[f64], wavelength: f64) -> Result<Vec<f64>, String> {
     if !wavelength.is_finite() || wavelength <= 0.0 {
         return Err("Positive wavelength required for Klein–Nishina".into());
     }
     q.iter()
-        .map(|q| {
-            let arg = q * wavelength / (4.0 * PI);
-            if arg.abs() > 1.0 {
-                return Err("Q/wavelength outside angular domain".into());
-            }
-            let tth = 2.0 * arg.asin();
-            let p = 1.0
-                / (1.0
-                    + (6.62607015e-34 / (wavelength * 1e-10 * 9.1093837139e-31 * 299792458.0))
-                        * (1.0 - tth.cos()));
+        .map(|&q| {
+            let (tth, p) = compton_angle_and_ratio(q, wavelength)?;
             Ok((p.powi(3) - p.powi(2) * tth.sin().powi(2) + p) / (1.0 + tth.cos().powi(2)))
         })
         .collect()
+}
+
+/// Klein–Nishina incoherent-scattering multiplier for an energy-integrating
+/// detector (`p * klein_nishina`, where `p = E' / E0`; Skinner et al. 2011, Eq. 11).
+/// Invalid wavelength, Q or scattering-angle domain returns an error.
+pub fn klein_nishina_energy_integrating(q: &[f64], wavelength: f64) -> Result<Vec<f64>, String> {
+    if !wavelength.is_finite() || wavelength <= 0.0 {
+        return Err("Positive wavelength required for Klein–Nishina".into());
+    }
+    q.iter()
+        .map(|&q| {
+            let (tth, p) = compton_angle_and_ratio(q, wavelength)?;
+            let kn = (p.powi(3) - p.powi(2) * tth.sin().powi(2) + p) / (1.0 + tth.cos().powi(2));
+            Ok(p * kn)
+        })
+        .collect()
+}
+
+pub(crate) fn kn_scaling(
+    q: &[f64],
+    kn_correction: bool,
+    kn_energy_integrating: bool,
+    wavelength: Option<f64>,
+) -> Result<Vec<f64>, String> {
+    if !kn_correction {
+        return Ok(vec![1.0; q.len()]);
+    }
+    let wl = wavelength.ok_or("Wavelength required")?;
+    if kn_energy_integrating {
+        klein_nishina_energy_integrating(q, wl)
+    } else {
+        klein_nishina(q, wl)
+    }
 }
 type Point = [f64; 2];
 fn points(radius: f64, angle: f64, width: f64) -> (Point, Point) {
@@ -364,7 +413,26 @@ mod tests {
     #[test]
     fn forward_scattering_kn_limit_and_angular_domain() {
         assert_eq!(klein_nishina(&[0.], 0.29).unwrap(), vec![1.]);
+        assert_eq!(compton_energy_ratio(&[0.], 0.532121).unwrap(), vec![1.]);
+        assert_eq!(
+            klein_nishina_energy_integrating(&[0.], 0.532121).unwrap(),
+            vec![1.]
+        );
+        let q = [0.0, 5.0, 10.0, 15.35];
+        let p = compton_energy_ratio(&q, 0.532121).unwrap();
+        let kn = klein_nishina(&q, 0.532121).unwrap();
+        let kn_ei = klein_nishina_energy_integrating(&q, 0.532121).unwrap();
+        assert!((p[3] - 0.9629).abs() < 2e-4);
+        for i in 0..q.len() {
+            assert!((kn_ei[i] - p[i] * kn[i]).abs() < 1e-15);
+            if i > 0 {
+                assert!(kn_ei[i] < kn[i]);
+            }
+        }
         assert!(klein_nishina(&[100.], 0.29).is_err());
+        assert!(compton_energy_ratio(&[100.], 0.29).is_err());
+        assert!(klein_nishina_energy_integrating(&[f64::NAN], 0.29).is_err());
+        assert!(klein_nishina_energy_integrating(&[1.0], 0.0).is_err());
         assert!(soller_dac(&[1., 2.], 0.29, 20., 40.).is_err());
     }
 }
