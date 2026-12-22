@@ -94,6 +94,7 @@ fn request(data: Pattern, background: Option<Pattern>, config: &Value) -> Result
             "extrapolationMethod",
             "lorchModification",
             "kleinNishimaCorrection",
+            "kleinNishimaEnergyIntegrating",
             "wavelength",
         ],
     )?;
@@ -107,6 +108,7 @@ fn request(data: Pattern, background: Option<Pattern>, config: &Value) -> Result
     req.extrapolation = setting(&t, "extrapolationMethod", "linear".to_owned())?;
     req.lorch = setting(&t, "lorchModification", false)?;
     req.kn_correction = setting(&t, "kleinNishimaCorrection", false)?;
+    req.kn_energy_integrating = setting(&t, "kleinNishimaEnergyIntegrating", false)?;
     req.wavelength = Some(nullable_setting(
         &t,
         "wavelength",

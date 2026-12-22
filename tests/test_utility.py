@@ -95,9 +95,11 @@ class UtilityTest(unittest.TestCase):
         wavelength = 0.22  # angstrom
 
         kn_correction = calculate_kn_correction(q, wavelength)
+        kn_ei = calculate_kn_correction(q, wavelength, energy_integrating=True)
 
         self.assertEqual(len(q), len(kn_correction))
         self.assertGreater(np.mean(kn_correction), 0)
+        self.assertTrue(np.all(kn_ei < kn_correction))
 
     def test_calculate_incoherent_scattering(self):
         q = np.linspace(0, 10)

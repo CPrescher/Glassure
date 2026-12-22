@@ -62,7 +62,9 @@ def _request(data, config):
         "lorch": t.use_modification_fcn, "transform": t.fourier_transform_method,
         "extrapolation": t.extrapolation.method, "overlap": t.extrapolation.overlap,
         "replace": t.extrapolation.replace, "s0": t.extrapolation.s0,
-        "kn_correction": t.kn_correction, "wavelength": t.wavelength,
+        "kn_correction": t.kn_correction,
+        "kn_energy_integrating": t.kn_energy_integrating,
+        "wavelength": t.wavelength,
         "optimize": None if opt is None else {"method": opt.method,
             "r_cutoff": opt.r_cutoff, "iterations": opt.iterations,
             "lorch": opt.use_modification_fcn}}
@@ -239,8 +241,13 @@ def calculate_weighting_factor_wkm(composition, element_1, element_2, q=0., sf_s
     return _op("wkm", composition=composition, element_1=element_1, element_2=element_2, q=_array(q), source=sf_source)
 
 
-def calculate_kn_correction(q, wavelength):
-    return _op("kn", q=_array(q), wavelength=wavelength)
+def calculate_kn_correction(q, wavelength, energy_integrating=False):
+    return _op(
+        "kn",
+        q=_array(q),
+        wavelength=wavelength,
+        energy_integrating=bool(energy_integrating),
+    )
 
 
 def convert_two_theta_to_q_space_raw(two_theta, wavelength):

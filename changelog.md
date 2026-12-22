@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### New features
+- Added optional energy-integrating detector Klein–Nishina correction
+  (`kn_energy_integrating` / `klein_nishina_energy_integrating`, multiplying the
+  photon-counting Klein–Nishina factor by `p = E'/E0`; Skinner et al. 2011, Eq. 11)
+  in `glassure-core` `0.2.0`, `glassure-cli` `0.2.0`, `project` web-project parsing
+  (`kleinNishimaEnergyIntegrating`), Rust/Python bindings, and the legacy Python backend.
+  Bumps `glassure-core` to `0.2.0` because `Request` gains a public field.
+
 ## 3.0.0 (2026/10/20)
 
 - Bundle the Rust numerical engine in the Python distribution. Standard installs

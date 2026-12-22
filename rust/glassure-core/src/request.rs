@@ -4,7 +4,7 @@
 //! Mass density is g/cm³; Q is Å⁻¹ and r is Å. Numeric arrays remain ordinary
 //! owned Rust values. Serde and byte-ABI functions provide optional interchange.
 use crate::{
-    corrections::{klein_nishina, soller_dac},
+    corrections::{kn_scaling, soller_dac},
     numeric::{arange, lsq, quadratic_extrapolation_fit, spline_values},
     sq_optimization::{optimize, SqOptimization},
 };
@@ -115,6 +115,10 @@ pub struct Request {
     /// Apply Klein–Nishina scaling in the fit-normalization branch.
     pub kn_correction: bool,
     #[serde(default)]
+    /// Multiply Klein–Nishina by `p = E' / E0` for energy-integrating detectors
+    /// (requires `kn_correction = true`).
+    pub kn_energy_integrating: bool,
+    #[serde(default)]
     /// Wavelength in Å, required for Klein–Nishina and DAC corrections.
     pub wavelength: Option<f64>,
     #[serde(default = "overlap")]
@@ -202,6 +206,7 @@ impl Request {
             transform: "fft".into(),
             extrapolation: "step".into(),
             kn_correction: false,
+            kn_energy_integrating: false,
             wavelength: None,
             overlap: 0.2,
             replace: false,
@@ -302,11 +307,12 @@ pub fn calculate(req: Request) -> Result<Response, String> {
         &q,
         req.scattering_factor_source,
     )?;
-    let correction = if req.kn_correction {
-        klein_nishina(&q, req.wavelength.ok_or("Wavelength required")?)?
-    } else {
-        vec![1.0; q.len()]
-    };
+    let correction = kn_scaling(
+        &q,
+        req.kn_correction,
+        req.kn_energy_integrating,
+        req.wavelength,
+    )?;
     let mut incoherent = if req.incoherent {
         factors.incoherent.clone()
     } else {
@@ -676,5 +682,79 @@ mod tests {
                 bytes_free(ptr, input.len());
             }
         }
+    }
+
+    #[test]
+    fn kn_energy_integrating_defaults_false_and_lifts_high_q_sq() {
+        let q: Vec<f64> = (0..141).map(|i| 1.35 + i as f64 * 0.1).collect();
+        let wl = 0.532121;
+        let comp = crate::scattering::Composition::Formula("Fe78Si9B13".into());
+        let fac = crate::scattering::factors_with_source(
+            &comp,
+            7.18,
+            &q,
+            crate::scattering::Source::BrownHubbell,
+        )
+        .unwrap();
+        let kn_ei = crate::corrections::klein_nishina_energy_integrating(&q, wl).unwrap();
+        let y: Vec<f64> = (0..q.len())
+            .map(|i| 2.5 * (fac.f2[i] + kn_ei[i] * fac.incoherent[i]))
+            .collect();
+        let mut req = Request::new(Pattern::new(q.clone(), y).unwrap(), comp, 7.18).unwrap();
+        req.normalization = Normalization::Fit {
+            q_cutoff: 8.0,
+            scaling: "squared".into(),
+            multiple: false,
+            container: None,
+            dac: None,
+        };
+        req.kn_correction = true;
+        req.wavelength = Some(wl);
+
+        // Serde backwards compatibility: omitted kn_energy_integrating == false.
+        let mut json_val = serde_json::to_value(&req).unwrap();
+        json_val
+            .as_object_mut()
+            .unwrap()
+            .remove("kn_energy_integrating");
+        let parsed: Request = serde_json::from_value(json_val).unwrap();
+        assert!(!parsed.kn_energy_integrating);
+        let res_omitted = calculate(parsed).unwrap();
+        let res_false = calculate(req.clone()).unwrap();
+        assert_eq!(res_omitted.sq.y, res_false.sq.y);
+
+        // With kn_energy_integrating = true, synthetic ideal energy-integrating data gives S(Q) = 1.
+        let mut req_ei = req.clone();
+        req_ei.kn_energy_integrating = true;
+        let res_ei = calculate(req_ei).unwrap();
+        assert!((res_ei.normalization - 0.4).abs() < 1e-12);
+        let measured_ei: Vec<(f64, f64)> = res_ei
+            .sq
+            .x
+            .iter()
+            .copied()
+            .zip(res_ei.sq.y.iter().copied())
+            .filter(|(qx, _)| *qx > 1.35)
+            .collect();
+        assert!(!measured_ei.is_empty());
+        for (qx, v) in &measured_ei {
+            assert!((v - 1.0).abs() < 1e-12, "Expected S({qx}) = 1.0, got {v}");
+        }
+        // Photon-counting assumption over-subtracts Compton at high Q.
+        assert!(*res_false.sq.y.last().unwrap() < *res_ei.sq.y.last().unwrap() - 0.01);
+
+        // No-op when kn_correction is disabled.
+        let mut req_nokn = req.clone();
+        req_nokn.kn_correction = false;
+        let res_nokn_false = calculate(req_nokn.clone()).unwrap();
+        req_nokn.kn_energy_integrating = true;
+        assert_eq!(calculate(req_nokn).unwrap().sq.y, res_nokn_false.sq.y);
+
+        // Integral normalization intentionally ignores Klein-Nishina scaling.
+        let mut req_int = req;
+        req_int.normalization = Normalization::Integral { attenuation: 0.001 };
+        let res_int_false = calculate(req_int.clone()).unwrap();
+        req_int.kn_energy_integrating = true;
+        assert_eq!(calculate(req_int).unwrap().sq.y, res_int_false.sq.y);
     }
 }

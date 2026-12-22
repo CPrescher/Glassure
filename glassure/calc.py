@@ -114,7 +114,11 @@ def calculate_pdf(
             raise ValueError(
                 "Wavelength must be set when using the Klein-Nishina correction."
             )
-        inc_correction = calculate_kn_correction(q, transform.wavelength)
+        inc_correction = calculate_kn_correction(
+            q,
+            transform.wavelength,
+            energy_integrating=transform.kn_energy_integrating,
+        )
     else:
         inc_correction = 1
 

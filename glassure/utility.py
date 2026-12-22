@@ -183,7 +183,9 @@ def calculate_s0(composition: Composition, sf_source: str = "hajdu") -> float:
 
 @_dispatch
 def calculate_kn_correction(
-    q: Union[np.ndarray, float], wavelength: float
+    q: Union[np.ndarray, float],
+    wavelength: float,
+    energy_integrating: bool = False,
 ) -> np.ndarray:
     """
     Calculates the Klein-Nishina correction for given q-values and wavelength. This
@@ -192,6 +194,8 @@ def calculate_kn_correction(
 
     :param q: Q value or numpy array with a unit of A^-1
     :param wavelength: wavelength in Angstrom
+    :param energy_integrating: if True, multiply by the Compton energy ratio p = E'/E0
+        for energy-integrating detectors (Skinner et al. 2011, Eq. 11)
 
     :return: Klein-Nishina correction array for the given q-values
     """
@@ -206,9 +210,10 @@ def calculate_kn_correction(
         )
 
     def KN_correction(p_values, tth):
-        return (p_values**3 - p_values**2 * np.sin(tth) ** 2 + p_values) / (
+        kn = (p_values**3 - p_values**2 * np.sin(tth) ** 2 + p_values) / (
             1 + np.cos(tth) ** 2
         )
+        return p_values * kn if energy_integrating else kn
 
     return KN_correction(P(wavelength, tth), tth)
 

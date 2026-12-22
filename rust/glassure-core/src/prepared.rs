@@ -1,7 +1,7 @@
 //! Density-fit preparation and owned reusable numerical workspaces.
 //! Density/background remain variable; only parameter-independent work is cached.
 use crate::{
-    corrections::{klein_nishina, soller_dac},
+    corrections::{kn_scaling, soller_dac},
     numeric::{arange, lsq, quadratic_extrapolation_fit, spline_values},
     request::{
         interpolate, validate_pattern, Normalization, NormalizationParameters, Pattern, Request,
@@ -383,11 +383,12 @@ impl<'a> PreparedCalculation<'a> {
             req.scattering_factor_source,
         )?;
         let weight = mean_weight(&req.composition)?;
-        let correction = if req.kn_correction {
-            klein_nishina(&q, req.wavelength.ok_or("Wavelength required")?)?
-        } else {
-            vec![1.; q.len()]
-        };
+        let correction = kn_scaling(
+            &q,
+            req.kn_correction,
+            req.kn_energy_integrating,
+            req.wavelength,
+        )?;
         let mut incoherent = if req.incoherent {
             factors.incoherent.clone()
         } else {
@@ -1012,6 +1013,42 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn prepared_matches_request_with_kn_energy_integrating() {
+        let q: Vec<f64> = (0..120).map(|i| 1.2 + i as f64 * 0.1).collect();
+        let data = Pattern::new(q.clone(), q.iter().map(|q| 12. + 3. * q.sin()).collect()).unwrap();
+        let bkg = Pattern::new(q.clone(), q.iter().map(|q| 2. + q.cos()).collect()).unwrap();
+        let mut req = Request::new(data, Composition::Formula("SiO2".into()), 2.2).unwrap();
+        req.background = Some(bkg);
+        req.q_min = 1.2;
+        req.q_max = 13.0;
+        req.r_min = 1e-13;
+        req.r_max = 2.0;
+        req.r_step = 0.02;
+        req.kn_correction = true;
+        req.kn_energy_integrating = true;
+        req.wavelength = Some(0.532121);
+        req.normalization = Normalization::Fit {
+            q_cutoff: 7.0,
+            scaling: "squared".into(),
+            multiple: true,
+            container: Some(Composition::Formula("C".into())),
+            dac: Some(crate::request::Dac {
+                initial_thickness: 40.,
+                sample_thickness: 20.,
+            }),
+        };
+        let mut work = PreparedCalculation::new(&req).unwrap();
+        for (density, bkg_scale) in [(2.2, 0.95), (2.4, 1.05)] {
+            let mut r = req.clone();
+            r.density = density;
+            r.background_scale = bkg_scale;
+            let expected = crate::request::calculate(r).unwrap();
+            let actual = work.evaluate(density, bkg_scale).unwrap().owned();
+            same(&actual, &expected);
         }
     }
 }

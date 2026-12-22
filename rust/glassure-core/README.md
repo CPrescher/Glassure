@@ -5,11 +5,13 @@ embedded scattering factors, background subtraction, normalization, low-Q
 extrapolation, corrections, Fourier transforms and density optimization. Native
 Rust, Python/NumPy bindings and WebAssembly share this numerical implementation.
 No Python interpreter, installed xraylib library or network connection is needed
-at runtime. Version 0.1.2 includes complete analysis and density-fitting tutorials. Building requires Rust 1.93 or newer.
+at runtime. Version 0.2.0 adds an optional energy-integrating Klein–Nishina
+multiplier (`kn_energy_integrating`, `p = E'/E0`) alongside the analysis and
+density-fitting tutorials. Building requires Rust 1.93 or newer.
 
 ## Add the library to an application
 
-Add the library with `cargo add glassure-core@0.1.2`, or use a local path dependency:
+Add the library with `cargo add glassure-core@0.2.0`, or use a local path dependency:
 
 ```toml
 [dependencies]
