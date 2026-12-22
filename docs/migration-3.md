@@ -1,12 +1,12 @@
 # Migrating to Glassure 3
 
 Glassure 3 includes its Rust numerical engine in the `glassure` Python package.
-**3.0.0** is the stable release following the tested 3.0.0rc1 release candidate.
+The current stable release is **3.1.0** (following **3.0.0** and the tested 3.0.0rc1 release candidate).
 
 ## Installation
 
 ```sh
-python -m pip install 'glassure==3.0.0'
+python -m pip install 'glassure==3.1.0'
 ```
 
 Supported wheels include

@@ -20,8 +20,8 @@ interfaces, install the optional extra:
 python -m pip install 'glassure[legacy]'
 ```
 
-To install this stable release explicitly, use `glassure==3.0.0` or
-`glassure[legacy]==3.0.0`.
+To install this stable release explicitly, use `glassure==3.1.0` or
+`glassure[legacy]==3.1.0`.
 
 ## Development version for contributing
 
